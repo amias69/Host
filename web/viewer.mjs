@@ -5172,6 +5172,14 @@ function isValidSpreadMode(mode) {
 function isPortraitOrientation(size) {
   return size.width <= size.height;
 }
+
+import {
+  createTreeItem,
+  makeEditorModeDetails,
+  ensurePdfPage,
+  preventContextMenuOutside
+} from "./shared-utils.mjs";
+
 const animationStarted = new Promise(function (resolve) {
   window.requestAnimationFrame(resolve);
 });
@@ -8149,11 +8157,7 @@ class NewAltTextManager {
     this.#overlayManager = overlayManager;
     this.#eventBus = eventBus;
     dialog.addEventListener("close", this.#close.bind(this));
-    dialog.addEventListener("contextmenu", event => {
-      if (event.target !== this.#textarea) {
-        event.preventDefault();
-      }
-    });
+    preventContextMenuOutside(dialog, this.#textarea);
     cancelButton.addEventListener("click", this.#boundCancel);
     notNowButton.addEventListener("click", this.#boundCancel);
     saveButton.addEventListener("click", this.#save.bind(this));
@@ -8674,11 +8678,7 @@ class AltTextManager {
     this.#container = container;
     const onUpdateUIState = this.#updateUIState.bind(this);
     dialog.addEventListener("close", this.#close.bind(this));
-    dialog.addEventListener("contextmenu", event => {
-      if (event.target !== this.#textarea) {
-        event.preventDefault();
-      }
-    });
+    preventContextMenuOutside(dialog, this.#textarea);
     cancelButton.addEventListener("click", this.#finish.bind(this));
     saveButton.addEventListener("click", this.#save.bind(this));
     optionDescription.addEventListener("change", onUpdateUIState);
@@ -9264,11 +9264,7 @@ class CommentManager {
     this.#saveButton = saveButton;
     const finishBound = this.#finish.bind(this);
     dialog.addEventListener("close", finishBound);
-    dialog.addEventListener("contextmenu", e => {
-      if (e.target !== this.#textInput) {
-        e.preventDefault();
-      }
-    });
+    preventContextMenuOutside(dialog, this.#textInput);
     cancelButton.addEventListener("click", finishBound);
     closeButton.addEventListener("click", finishBound);
     saveButton.addEventListener("click", this.#save.bind(this));
@@ -10279,12 +10275,9 @@ class PDFAttachmentViewer extends BaseTreeViewer {
     let attachmentsCount = 0;
     for (const name in attachments) {
       const item = attachments[name];
-      const div = document.createElement("div");
-      div.className = "treeItem";
-      const element = document.createElement("a");
+      const { div, element } = createTreeItem();
       this._bindLink(element, item);
       element.textContent = this._normalizeTextContent(item.filename);
-      div.append(element);
       fragment.append(div);
       attachmentsCount++;
     }
@@ -12323,10 +12316,7 @@ class PDFLayerViewer extends BaseTreeViewer {
     while (queue.length > 0) {
       const levelData = queue.shift();
       for (const groupId of levelData.groups) {
-        const div = document.createElement("div");
-        div.className = "treeItem";
-        const element = document.createElement("a");
-        div.append(element);
+        const { div, element } = createTreeItem();
         if (typeof groupId === "object") {
           hasAnyNesting = true;
           this._addToggleButton(div, groupId);
@@ -12552,13 +12542,10 @@ class PDFOutlineViewer extends BaseTreeViewer {
     while (queue.length > 0) {
       const levelData = queue.shift();
       for (const item of levelData.items) {
-        const div = document.createElement("div");
-        div.className = "treeItem";
-        const element = document.createElement("a");
+        const { div, element } = createTreeItem();
         this._bindLink(element, item);
         this._setStyles(element, item);
         element.textContent = this._normalizeTextContent(item.title);
-        div.append(element);
         if (item.items.length > 0) {
           hasAnyNesting = true;
           this._addToggleButton(div, item);
@@ -14306,10 +14293,7 @@ class PDFThumbnailView {
       pageColors,
       pdfPage
     } = this;
-    if (!pdfPage) {
-      this.renderingState = RenderingStates.FINISHED;
-      throw new Error("pdfPage is not loaded");
-    }
+    ensurePdfPage(pdfPage, this, RenderingStates.FINISHED);
     this.renderingState = RenderingStates.RUNNING;
     const {
       canvas,
@@ -15529,10 +15513,7 @@ class PDFPageDetailView extends BasePDFPageView {
       pdfPage,
       viewport
     } = this.pageView;
-    if (!pdfPage) {
-      this.renderingState = RenderingStates.FINISHED;
-      throw new Error("pdfPage is not loaded");
-    }
+    ensurePdfPage(pdfPage, this, RenderingStates.FINISHED);
     this.renderingState = RenderingStates.RUNNING;
     const canvasWrapper = this.pageView._ensureCanvasWrapper();
     const {
@@ -16989,10 +16970,7 @@ class PDFPageView extends BasePDFPageView {
       pdfPage,
       viewport
     } = this;
-    if (!pdfPage) {
-      this.renderingState = RenderingStates.FINISHED;
-      throw new Error("pdfPage is not loaded");
-    }
+    ensurePdfPage(pdfPage, this, RenderingStates.FINISHED);
     this.renderingState = RenderingStates.RUNNING;
     const canvasWrapper = this._ensureCanvasWrapper();
     if (!this.textLayer && this.#textLayerMode !== TextLayerMode.DISABLE && !pdfPage.isPureXfa) {
@@ -19959,11 +19937,7 @@ class EditDescriptionDialog {
     this.#dialog = dialog;
     this.#overlayManager = overlayManager;
     dialog.addEventListener("close", this.#close.bind(this));
-    dialog.addEventListener("contextmenu", e => {
-      if (e.target !== this.#description) {
-        e.preventDefault();
-      }
-    });
+    preventContextMenuOutside(dialog, this.#description);
     cancelButton.addEventListener("click", this.#cancel.bind(this));
     updateButton.addEventListener("click", this.#update.bind(this));
     const clearDescription = description.lastElementChild;
@@ -20064,58 +20038,23 @@ class Toolbar {
     }, {
       element: options.editorCommentButton,
       eventName: "switchannotationeditormode",
-      eventDetails: {
-        get mode() {
-          const {
-            classList
-          } = options.editorCommentButton;
-          return classList.contains("toggled") ? AnnotationEditorType.NONE : AnnotationEditorType.POPUP;
-        }
-      }
+      eventDetails: makeEditorModeDetails(options.editorCommentButton, AnnotationEditorType.POPUP, AnnotationEditorType.NONE)
     }, {
       element: options.editorFreeTextButton,
       eventName: "switchannotationeditormode",
-      eventDetails: {
-        get mode() {
-          const {
-            classList
-          } = options.editorFreeTextButton;
-          return classList.contains("toggled") ? AnnotationEditorType.NONE : AnnotationEditorType.FREETEXT;
-        }
-      }
+      eventDetails: makeEditorModeDetails(options.editorFreeTextButton, AnnotationEditorType.FREETEXT, AnnotationEditorType.NONE)
     }, {
       element: options.editorHighlightButton,
       eventName: "switchannotationeditormode",
-      eventDetails: {
-        get mode() {
-          const {
-            classList
-          } = options.editorHighlightButton;
-          return classList.contains("toggled") ? AnnotationEditorType.NONE : AnnotationEditorType.HIGHLIGHT;
-        }
-      }
+      eventDetails: makeEditorModeDetails(options.editorHighlightButton, AnnotationEditorType.HIGHLIGHT, AnnotationEditorType.NONE)
     }, {
       element: options.editorInkButton,
       eventName: "switchannotationeditormode",
-      eventDetails: {
-        get mode() {
-          const {
-            classList
-          } = options.editorInkButton;
-          return classList.contains("toggled") ? AnnotationEditorType.NONE : AnnotationEditorType.INK;
-        }
-      }
+      eventDetails: makeEditorModeDetails(options.editorInkButton, AnnotationEditorType.INK, AnnotationEditorType.NONE)
     }, {
       element: options.editorStampButton,
       eventName: "switchannotationeditormode",
-      eventDetails: {
-        get mode() {
-          const {
-            classList
-          } = options.editorStampButton;
-          return classList.contains("toggled") ? AnnotationEditorType.NONE : AnnotationEditorType.STAMP;
-        }
-      },
+      eventDetails: makeEditorModeDetails(options.editorStampButton, AnnotationEditorType.STAMP, AnnotationEditorType.NONE),
       telemetry: {
         type: "editing",
         data: {
@@ -20125,14 +20064,7 @@ class Toolbar {
     }, {
       element: options.editorSignatureButton,
       eventName: "switchannotationeditormode",
-      eventDetails: {
-        get mode() {
-          const {
-            classList
-          } = options.editorSignatureButton;
-          return classList.contains("toggled") ? AnnotationEditorType.NONE : AnnotationEditorType.SIGNATURE;
-        }
-      }
+      eventDetails: makeEditorModeDetails(options.editorSignatureButton, AnnotationEditorType.SIGNATURE, AnnotationEditorType.NONE)
     }];
     this.#bindListeners(buttons);
     this.#updateToolbarDensity({
