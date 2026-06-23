@@ -11571,7 +11571,9 @@ var OpenJPEG = (() => {
         wasmMemory.grow(pages);
         updateMemoryViews();
         return 1;
-      } catch (e) {}
+      } catch (e) {
+        console.error("Failed to grow WASM memory:", e);
+      }
     };
     var _emscripten_resize_heap = requestedSize => {
       var oldSize = HEAPU8.length;
@@ -13664,7 +13666,9 @@ class FlateStream extends DecodeStream {
       writer.write(bytes).then(async () => {
         await writer.ready;
         await writer.close();
-      }).catch(() => {});
+      }).catch((ex) => {
+        console.error("Decompression stream write error:", ex);
+      });
       const chunks = [];
       let totalLength = 0;
       for await (const chunk of readable) {
@@ -62506,7 +62510,9 @@ class PDFDocument {
     this.xfaFactory.appendFonts(pdfFonts, reallyMissingFonts);
   }
   loadXfaResources(handler, task) {
-    return Promise.all([this.#loadXfaFonts(handler, task).catch(() => {}), this.#loadXfaImages()]);
+    return Promise.all([this.#loadXfaFonts(handler, task).catch((ex) => {
+      console.warn("Failed to load XFA fonts:", ex);
+    }), this.#loadXfaImages()]);
   }
   serializeXfaData(annotationStorage) {
     return this.xfaFactory ? this.xfaFactory.serializeData(annotationStorage) : null;
@@ -63555,7 +63561,9 @@ async function writeStream(stream, buffer, transform) {
       writer.write(bytes).then(async () => {
         await writer.ready;
         await writer.close();
-      }).catch(() => {});
+      }).catch((ex) => {
+        console.error("Compression stream write error:", ex);
+      });
       const buf = await new Response(cs.readable).arrayBuffer();
       bytes = new Uint8Array(buf);
       let newFilter, newParams;
