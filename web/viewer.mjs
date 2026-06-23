@@ -7760,7 +7760,9 @@ class L10n {
     try {
       this.#l10n.connectRoot(element);
       await this.#l10n.translateRoots();
-    } catch {}
+    } catch (ex) {
+      console.warn(`translate: failed to translate element`, ex);
+    }
   }
   async translateOnce(element) {
     try {
@@ -13236,7 +13238,9 @@ window.print = function () {
       });
     } else {
       const activeServiceOnEntry = activeService;
-      activeService.renderPages().then(() => activeServiceOnEntry.performPrint()).catch(() => {}).then(() => {
+      activeService.renderPages().then(() => activeServiceOnEntry.performPrint()).catch((reason) => {
+        console.error("Print rendering failed:", reason);
+      }).then(() => {
         if (activeServiceOnEntry.active) {
           abort();
         }
@@ -13798,7 +13802,9 @@ class PDFScriptingManager {
     this.#pdfDocument = null;
     try {
       await this.#scripting.destroySandbox();
-    } catch {}
+    } catch (ex) {
+      console.error("Error destroying scripting sandbox:", ex);
+    }
     this.#willPrintCapability?.reject(new Error("Scripting destroyed."));
     this.#willPrintCapability = null;
     this.#eventAbortController?.abort();
@@ -15657,7 +15663,9 @@ class StructTreeLayerBuilder {
     try {
       await this.render();
       return this.#elementAttributes.get(annotationId);
-    } catch {}
+    } catch (ex) {
+      console.warn(`getAriaAttributes: failed for annotation ${annotationId}`, ex);
+    }
     return null;
   }
   hide() {
@@ -21109,7 +21117,9 @@ const PDFViewerApplication = {
     if (this.pdfDocument?.annotationStorage.size > 0 && this._annotationStorageModified) {
       try {
         await this.save();
-      } catch {}
+      } catch (ex) {
+        console.warn("Failed to save document on close (unsaved changes may be lost):", ex);
+      }
     }
     const promises = [];
     promises.push(this.pdfLoadingTask.destroy());
@@ -21198,7 +21208,9 @@ const PDFViewerApplication = {
     let data;
     try {
       data = await (this.pdfDocument ? this.pdfDocument.getData() : this.pdfLoadingTask.getData());
-    } catch {}
+    } catch (ex) {
+      console.error("Error retrieving document data for download:", ex);
+    }
     this.downloadManager.download(data, this._downloadUrl, this._docFilename);
   },
   async save() {
@@ -21295,9 +21307,15 @@ const PDFViewerApplication = {
         });
       });
     });
-    const pageLayoutPromise = pdfDocument.getPageLayout().catch(() => {});
-    const pageModePromise = pdfDocument.getPageMode().catch(() => {});
-    const openActionPromise = pdfDocument.getOpenAction().catch(() => {});
+    const pageLayoutPromise = pdfDocument.getPageLayout().catch((ex) => {
+      console.warn("Failed to retrieve page layout:", ex);
+    });
+    const pageModePromise = pdfDocument.getPageMode().catch((ex) => {
+      console.warn("Failed to retrieve page mode:", ex);
+    });
+    const openActionPromise = pdfDocument.getOpenAction().catch((ex) => {
+      console.warn("Failed to retrieve open action:", ex);
+    });
     this.toolbar?.setPagesCount(pdfDocument.numPages, false);
     this.secondaryToolbar?.setPagesCount(pdfDocument.numPages);
     this.pdfLinkService.setDocument(pdfDocument);
@@ -21319,7 +21337,9 @@ const PDFViewerApplication = {
       sidebarView: SidebarView.UNKNOWN,
       scrollMode: ScrollMode.UNKNOWN,
       spreadMode: SpreadMode.UNKNOWN
-    }).catch(() => {});
+    }).catch((ex) => {
+      console.warn("Failed to load view history preferences:", ex);
+    });
     firstPagePromise.then(pdfPage => {
       this.loadingBar?.setWidth(this.appConfig.viewerContainer);
       this._initializeAnnotationStorageCallbacks(pdfDocument);

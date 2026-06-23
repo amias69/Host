@@ -18462,7 +18462,9 @@ class TextLayer {
       TextLayer.#pendingTextLayers.delete(this);
       this.#layoutTextParams = null;
       this.#styleCache = null;
-    }).catch(() => {});
+    }).catch((ex) => {
+      console.warn("TextLayer rendering error:", ex);
+    });
   }
   static get fontFamilyMap() {
     const {
@@ -28531,7 +28533,9 @@ class SignatureExtractor {
       writer.write(bytes).then(async () => {
         await writer.ready;
         await writer.close();
-      }).catch(() => {});
+      }).catch((ex) => {
+        console.error("Decompression stream write error:", ex);
+      });
       let data = null;
       let offset = 0;
       for await (const chunk of readable) {
@@ -29067,7 +29071,9 @@ class StampEditor extends AnnotationEditor {
       });
       try {
         this.mlGuessAltText();
-      } catch {}
+      } catch (ex) {
+        console.warn("ML alt text generation failed:", ex);
+      }
     }
     this.div.focus();
   }
