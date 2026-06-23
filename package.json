@@ -1,0 +1,14 @@
+{
+  "name": "host-pdfjs-viewer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PDF.js viewer deployment with unit tests",
+  "scripts": {
+    "test": "jest --verbose",
+    "test:coverage": "jest --coverage --verbose"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0"
+  }
+}
